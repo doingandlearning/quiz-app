@@ -1,0 +1,16 @@
+question,option_a,option_b,option_c,option_d,time_seconds,correct_answer
+What is the core principle of Domain-Driven Design?,Optimize database performance,Focus on the domain and domain logic,Maximize code reuse,Minimize classes,20,B
+What is Ubiquitous Language in DDD?,Shared language between developers and domain experts,Programming language choice,Database naming convention,API documentation style,20,A
+Which DDD concept has identity that persists over time?,Bounded Context,Value Object,Entity,Repository,20,C
+What defines a Value Object?,Its memory address,Its unique ID,Its database primary key,Its attributes (no identity),20,D
+What is an Aggregate in DDD?,Cluster treated as single unit for changes,Collection of entities or value objects,Database table group,Microservice boundary,20,A
+"In Hexagonal Architecture, what are ports?",Interfaces defined by domain,Database connections,External APIs,HTTP endpoints,20,A
+What's the main goal of Hexagonal Architecture?,Maximize performance,Isolate domain from infrastructure,Reduce code lines,Speed up development,20,B
+What does Mono<T> represent in reactive programming?,0 or 1 item asynchronously,Multiple items asynchronously,Synchronous single item,Always exactly one item,20,A
+What does Flux<T> represent?,Exactly N items,Always one item,Synchronous stream,0 to N items asynchronously,20,D
+When does a Mono or Flux actually execute?,When you subscribe,When you create it,Immediately,When you call map(),20,A
+Which operator transforms each element in a reactive stream?,flatMap(),map(),filter(),subscribe(),20,B
+When should you use flatMap() instead of map()?,When transforming to simple values,When transformation returns Mono/Flux,When filtering items,When counting elements,20,B
+What's the main benefit of reactive programming?,Less code to write,Faster single request processing,Easier to understand,Handle high concurrency efficiently,20,D
+What is R2DBC?,JDBC replacement,Relational database,Reactive database driver,NoSQL database,20,C
+How do you test reactive code in JUnit?,Call .block(),Use regular assertions,Use StepVerifier,Use @Test only,20,C

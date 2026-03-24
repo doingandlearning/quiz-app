@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz - Admin Dashboard</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+  .tabs {
+    display: flex;
+    gap: 8px;
+    border-bottom: 2px solid #e0e0e0;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .tab {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 10px 14px;
+    font-weight: 700;
+    color: #667eea;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    border-radius: 10px 10px 0 0;
+  }
+
+  .tab[aria-selected="true"] {
+    color: #333;
+    border-bottom-color: #667eea;
+    background: #f8f9ff;
+  }
+
+  .tab-panel {
+    display: none;
+  }
+
+  .tab-panel.active {
+    display: block;
+  }
+
+  .overall-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  @media (max-width: 900px) {
+    .overall-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .mini-card {
+    background: #f8f9ff;
+    border: 1px solid #e6e8ff;
+    border-radius: 12px;
+    padding: 14px;
+  }
+
+  .mini-title {
+    font-weight: 800;
+    color: #667eea;
+    margin-bottom: 6px;
+  }
+
+  .dist-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .dist-pill {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #ddd;
+    background: #fff;
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .dist-pill.correct {
+    border-color: #28a745;
+  }
+
+  .user-select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #ddd;
+    font-size: 14px;
+    margin: 10px 0 14px;
+  }
+
+  .muted-small {
+    color: #666;
+    font-size: 13px;
+  }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+        
+        .header-info {
+            display: flex;
+            gap: 30px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .info-badge {
+            background: rgba(255,255,255,0.3);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 1200px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .quiz-picker {
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            flex: 1;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .participant-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .participant-item {
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .participant-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .participant-status {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-ready {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .answer-badge {
+            background: #667eea;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .current-question {
+            background: #f8f9ff;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            margin-bottom: 20px;
+        }
+
+        .question-text {
+            font-size: 1.2em;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .correct-answer {
+            color: #28a745;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .results-table th,
+        .results-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .results-table th {
+            background: #f8f9ff;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .results-table tr:hover {
+            background: #f8f9ff;
+        }
+
+        .answer-cell {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+
+        .answer-correct {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .answer-wrong {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .answer-none {
+            background: #e0e0e0;
+            color: #666;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .question-nav {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        .question-nav button {
+            flex: 0 0 auto;
+            padding: 8px 12px;
+            font-size: 14px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .score-summary {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: #f8f9ff;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .score-summary .name {
+            font-weight: 600;
+        }
+
+        .score-summary .score {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .quiz-select {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 Quiz Admin Dashboard</h1>
+        <div class="header-info">
+            <div class="info-item">
+                <span>Participants Ready:</span>
+                <span class="info-badge" id="participantCount">0</span>
+            </div>
+            <div class="info-item">
+                <span>Status:</span>
+                <span class="info-badge" id="quizStatus">Not Started</span>
+            </div>
+            <div class="info-item">
+                <span>Current Question:</span>
+                <span class="info-badge" id="currentQuestionBadge">-</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <!-- Participants Card -->
+        <div class="card">
+            <h2>👥 Participants</h2>
+            <div class="participant-list" id="participantList">
+                <div class="empty-state">Waiting for participants to join...</div>
+            </div>
+        </div>
+
+        <!-- Controls Card -->
+        <div class="card">
+            <h2>🎮 Controls</h2>
+            <div class="quiz-picker">
+                <select id="quizSelect" class="quiz-select"></select>
+                <button class="btn-secondary" id="loadQuizBtn" onclick="loadSelectedQuiz()">Load Selected Quiz</button>
+            </div>
+            <div class="controls">
+                <button class="btn-primary" id="startBtn" onclick="startQuiz()">Start Quiz</button>
+            </div>
+            <div class="controls">
+                <button class="btn-secondary" id="nextBtn" onclick="nextQuestion()" disabled>Next Question</button>
+                <button class="btn-danger" id="endBtn" onclick="endQuiz()" disabled>End Quiz</button>
+            </div>
+
+            <div id="currentQuestionPanel"></div>
+        </div>
+
+        <!-- Results Card -->
+        <div class="card full-width" id="resultsCard" style="display: none;">
+            <h2>🏆 Quiz Results</h2>
+            <div id="resultsContent"></div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let quizStarted = false;
+        let currentQuestionData = null;
+        let quizActive = false;
+        
+        socket.on('connect', () => {
+            console.log('Connected to server');
+            socket.emit('join_admin');
+        });
+        
+        socket.on('participant_update', (data) => {
+            updateParticipantList(data.participants);
+        });
+        
+        socket.on('quiz_status', (data) => {
+            quizStarted = data.quiz_started;
+            quizActive = data.quiz_active;
+            updateQuizOptions(data.available_quizzes || [], data.selected_quiz);
+            updateControls();
+            
+            if (data.quiz_started) {
+                document.getElementById('quizStatus').textContent = data.quiz_active ? 'Active' : 'Completed';
+            } else {
+                document.getElementById('quizStatus').textContent = 'Not Started';
+            }
+        });
+        
+        socket.on('admin_question_update', (data) => {
+            currentQuestionData = data;
+            displayCurrentQuestion(data);
+            updateControls();
+        });
+        
+        socket.on('quiz_results', (data) => {
+            displayResults(data);
+        });
+
+        function updateQuizOptions(quizzes, selectedQuiz) {
+            const select = document.getElementById('quizSelect');
+            if (!select) return;
+
+            if (!quizzes.length) {
+                select.innerHTML = '<option value="">No quizzes found in questions folder</option>';
+                select.disabled = true;
+                return;
+            }
+
+            select.disabled = false;
+            select.innerHTML = quizzes
+                .map((q) => `<option value="${q.id}">${q.name}</option>`)
+                .join('');
+
+            if (selectedQuiz) {
+                select.value = selectedQuiz;
+            }
+        }
+        
+        function updateParticipantList(participants) {
+            const listEl = document.getElementById('participantList');
+            document.getElementById('participantCount').textContent = participants.length;
+            
+            if (participants.length === 0) {
+                listEl.innerHTML = '<div class="empty-state">Waiting for participants to join...</div>';
+                return;
+            }
+            
+            let html = '';
+            participants.forEach(p => {
+                let answerBadge = '';
+                if (p.current_answer) {
+                    answerBadge = `<span class="answer-badge">${p.current_answer}</span>`;
+                } else if (quizStarted) {
+                    answerBadge = `<span class="answer-badge" style="background: #ccc;">No answer</span>`;
+                }
+                
+                html += `
+                    <div class="participant-item">
+                        <div class="participant-name">${p.name}</div>
+                        <div class="participant-status">
+                            ${answerBadge}
+                            <span class="status-badge status-ready">Ready</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            listEl.innerHTML = html;
+        }
+        
+        function displayCurrentQuestion(data) {
+            const panel = document.getElementById('currentQuestionPanel');
+            
+            const html = `
+                <div class="current-question">
+                    <div style="margin-bottom: 10px; color: #667eea; font-weight: 600;">
+                        Question ${data.question_number} of ${data.total_questions}
+                    </div>
+                    <div class="question-text">${data.question}</div>
+                    <div style="margin-top: 15px;">
+                        <div><strong>A:</strong> ${data.option_a}</div>
+                        <div><strong>B:</strong> ${data.option_b}</div>
+                        <div><strong>C:</strong> ${data.option_c}</div>
+                        <div><strong>D:</strong> ${data.option_d}</div>
+                    </div>
+                    <div class="correct-answer" style="margin-top: 15px;">
+                        ✓ Correct Answer: ${data.correct_answer}
+                    </div>
+                </div>
+            `;
+            
+            panel.innerHTML = html;
+            document.getElementById('currentQuestionBadge').textContent = 
+                `${data.question_number}/${data.total_questions}`;
+        }
+        
+        function updateControls() {
+            const startBtn = document.getElementById('startBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            const endBtn = document.getElementById('endBtn');
+            const loadQuizBtn = document.getElementById('loadQuizBtn');
+            const quizSelect = document.getElementById('quizSelect');
+            
+            if (quizStarted) {
+                startBtn.disabled = true;
+                nextBtn.disabled = false;
+                endBtn.disabled = false;
+                document.getElementById('quizStatus').textContent = 'Active';
+                if (loadQuizBtn) loadQuizBtn.disabled = true;
+                if (quizSelect) quizSelect.disabled = true;
+            } else {
+                startBtn.disabled = false;
+                nextBtn.disabled = true;
+                endBtn.disabled = true;
+                if (loadQuizBtn) loadQuizBtn.disabled = false;
+                if (quizSelect && quizSelect.options.length > 0) quizSelect.disabled = false;
+            }
+        }
+
+        function loadSelectedQuiz() {
+            const quizSelect = document.getElementById('quizSelect');
+            if (!quizSelect || !quizSelect.value) {
+                alert('No quiz selected.');
+                return;
+            }
+
+            if (quizActive) {
+                alert('Cannot change quiz while a quiz is active.');
+                return;
+            }
+
+            socket.emit('set_quiz', { quiz_id: quizSelect.value });
+        }
+        
+        function startQuiz() {
+            if (confirm('Start the quiz for all participants?')) {
+                socket.emit('start_quiz');
+                quizStarted = true;
+                updateControls();
+            }
+        }
+        
+        function nextQuestion() {
+            socket.emit('next_question');
+        }
+        
+        function endQuiz() {
+            if (confirm('End the quiz and show results?')) {
+                socket.emit('end_quiz');
+            }
+        }
+        
+       // Replace your existing displayResults(data) with this version.
+// It renders 3 tabs: Overall, Score by user, User/question breakdown (your existing table).
+
+function displayResults(data) {
+  document.getElementById('resultsCard').style.display = 'block';
+  const content = document.getElementById('resultsContent');
+
+  const participants = data.participants || [];
+  const questions = data.questions || [];
+
+  const escapeHtml = (s) =>
+    String(s)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+
+  // ---------- Tab shell ----------
+  let html = `
+    <div class="tabs" role="tablist" aria-label="Results tabs">
+      <button class="tab" id="tab-overall" role="tab" aria-selected="true" aria-controls="panel-overall" onclick="selectResultsTab('overall')">Overall</button>
+      <button class="tab" id="tab-score" role="tab" aria-selected="false" aria-controls="panel-score" onclick="selectResultsTab('score')">Score by user</button>
+      <button class="tab" id="tab-breakdown" role="tab" aria-selected="false" aria-controls="panel-breakdown" onclick="selectResultsTab('breakdown')">User/question breakdown</button>
+    </div>
+
+    <div id="panel-overall" class="tab-panel active" role="tabpanel" aria-labelledby="tab-overall"></div>
+    <div id="panel-score" class="tab-panel" role="tabpanel" aria-labelledby="tab-score"></div>
+    <div id="panel-breakdown" class="tab-panel" role="tabpanel" aria-labelledby="tab-breakdown"></div>
+  `;
+
+  content.innerHTML = html;
+
+  // ---------- Panel 1: Overall ----------
+  // Build distribution per question from participant answers (no extra backend changes required).
+  const distByQ = new Map(); // qNumber -> {A,B,C,D, none}
+  questions.forEach(q => {
+    distByQ.set(q.number, { A: 0, B: 0, C: 0, D: 0, none: 0 });
+  });
+
+  participants.forEach(p => {
+    (p.answers || []).forEach((a, idx) => {
+      const q = questions[idx];
+      if (!q) return;
+      const d = distByQ.get(q.number);
+      const ans = (a && a.user_answer) ? String(a.user_answer).toUpperCase() : "";
+      if (["A","B","C","D"].includes(ans)) d[ans] += 1;
+      else d.none += 1;
+    });
+  });
+
+  const overallPanel = document.getElementById('panel-overall');
+
+  let overallHtml = `
+    <div class="overall-grid">
+      <div class="mini-card">
+        <div class="mini-title">Participation</div>
+        <div><strong>${participants.length}</strong> participants</div>
+        <div class="muted-small">Questions: <strong>${questions.length}</strong></div>
+      </div>
+
+      <div class="mini-card">
+        <div class="mini-title">Average score</div>
+        <div>
+          <strong>${
+            participants.length
+              ? (participants.reduce((acc, p) => acc + (p.score || 0), 0) / participants.length).toFixed(2)
+              : "0.00"
+          }</strong>
+          / ${questions.length}
+        </div>
+        <div class="muted-small">Max: <strong>${
+          participants.length ? Math.max(...participants.map(p => p.score || 0)) : 0
+        }</strong></div>
+      </div>
+    </div>
+
+    <h3 style="margin-top: 18px;">Answer distribution per question</h3>
+  `;
+
+  questions.forEach(q => {
+    const d = distByQ.get(q.number) || {A:0,B:0,C:0,D:0,none:0};
+    const correct = String(q.correct_answer || "").toUpperCase();
+
+    const pill = (key, val) => {
+      const isCorrect = key === correct;
+      return `<span class="dist-pill ${isCorrect ? "correct" : ""}">${key}: ${val}</span>`;
+    };
+
+    overallHtml += `
+      <div class="mini-card" style="margin-top: 10px;">
+        <div class="mini-title">Q${q.number} <span class="muted-small" style="font-weight:600;color:#666;">(correct: ${escapeHtml(correct)})</span></div>
+        <div class="muted-small">${escapeHtml(q.question)}</div>
+        <div class="dist-row">
+          ${pill("A", d.A)} ${pill("B", d.B)} ${pill("C", d.C)} ${pill("D", d.D)}
+          <span class="dist-pill">None: ${d.none}</span>
+        </div>
+      </div>
+    `;
+  });
+
+  overallPanel.innerHTML = overallHtml;
+
+  // ---------- Panel 2: Score by user ----------
+  // Sorted list + per-user view of answer key underneath.
+  const scorePanel = document.getElementById('panel-score');
+
+  const sorted = [...participants].sort((a,b) => (b.score||0) - (a.score||0));
+
+  let scoreHtml = `<h3>Score Summary</h3>`;
+
+  sorted.forEach(p => {
+    scoreHtml += `
+      <div class="score-summary">
+        <span class="name">${escapeHtml(p.name)}</span>
+        <span class="score">${p.score} / ${p.total}</span>
+      </div>
+    `;
+  });
+
+  scoreHtml += `
+    <div class="mini-card" style="margin-top: 18px;">
+      <div class="mini-title">Answer key</div>
+      ${questions.map(q => `
+        <div style="margin-top:10px;">
+          <div style="font-weight:800;color:#667eea;">Q${q.number}</div>
+          <div class="muted-small">${escapeHtml(q.question)}</div>
+          <div style="margin-top:4px;color:#28a745;font-weight:800;">
+            Correct: ${escapeHtml(q.correct_answer)} - ${escapeHtml(q.options?.[q.correct_answer] ?? "")}
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+
+  scorePanel.innerHTML = scoreHtml;
+
+  // ---------- Panel 3: User/question breakdown (your existing table) ----------
+  const breakdownPanel = document.getElementById('panel-breakdown');
+
+  let breakdownHtml = `<h3>Detailed Results</h3>`;
+  breakdownHtml += '<table class="results-table"><thead><tr><th>Name</th>';
+
+  questions.forEach(q => {
+    breakdownHtml += `<th>Q${q.number}</th>`;
+  });
+  breakdownHtml += '<th>Score</th></tr></thead><tbody>';
+
+  participants.forEach(p => {
+    breakdownHtml += `<tr><td><strong>${escapeHtml(p.name)}</strong></td>`;
+
+    (p.answers || []).forEach(a => {
+      let answerClass = 'answer-none';
+      let answerText = '-';
+
+      if (a && a.user_answer) {
+        answerText = escapeHtml(a.user_answer);
+        answerClass = a.is_correct ? 'answer-correct' : 'answer-wrong';
+      }
+
+      breakdownHtml += `<td><span class="answer-cell ${answerClass}">${answerText}</span></td>`;
+    });
+
+    breakdownHtml += `<td><strong>${p.score}/${p.total}</strong></td></tr>`;
+  });
+
+  breakdownHtml += '</tbody></table>';
+
+  breakdownPanel.innerHTML = breakdownHtml;
+
+  // Disable controls as before
+  document.getElementById('quizStatus').textContent = 'Completed';
+  document.getElementById('nextBtn').disabled = true;
+  document.getElementById('endBtn').disabled = true;
+}
+
+// Add this function anywhere in your script (global scope)
+function selectResultsTab(tab) {
+  const tabs = ["overall", "score", "breakdown"];
+
+  tabs.forEach(t => {
+    const tabEl = document.getElementById(`tab-${t}`);
+    const panelEl = document.getElementById(`panel-${t}`);
+    const active = (t === tab);
+
+    tabEl.setAttribute("aria-selected", active ? "true" : "false");
+    panelEl.classList.toggle("active", active);
+  });
+}
+
+    </script>
+</body>
+</html>

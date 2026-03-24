@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz - Participant</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        
+        .welcome-screen, .waiting-screen, .quiz-screen, .ended-screen {
+            display: none;
+        }
+        
+        .welcome-screen.active, .waiting-screen.active, .quiz-screen.active, .ended-screen.active {
+            display: block;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .waiting-message {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .waiting-message h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .question-header {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .question-number {
+            color: #667eea;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        .question-text {
+            font-size: 1.4em;
+            color: #333;
+            margin-bottom: 30px;
+            line-height: 1.5;
+        }
+
+        .options {
+            display: grid;
+            gap: 15px;
+        }
+
+        .option {
+            padding: 20px;
+            border: 3px solid #e0e0e0;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+        }
+
+        .option:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .option.selected {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .option-letter {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #667eea;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            margin-right: 15px;
+            flex-shrink: 0;
+        }
+
+        .option.selected .option-letter {
+            background: white;
+            color: #667eea;
+        }
+
+        .option-text {
+            flex: 1;
+            font-size: 1.1em;
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            font-weight: 600;
+        }
+
+        .status-message.success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .ended-screen h2 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .ended-screen p {
+            text-align: center;
+            font-size: 1.1em;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 Quiz Time!</h1>
+
+        <!-- Welcome Screen -->
+        <div class="welcome-screen active">
+            <div class="input-group">
+                <label for="name">Enter Your Name</label>
+                <input type="text" id="name" placeholder="Your name" autofocus>
+            </div>
+            <button onclick="joinQuiz()">Ready to Start!</button>
+        </div>
+
+        <!-- Waiting Screen -->
+        <div class="waiting-screen">
+            <div class="waiting-message">
+                <h2>Welcome, <span id="welcomeName"></span>! 👋</h2>
+                <div class="spinner"></div>
+                <p>Waiting for the quiz to start...</p>
+                <p style="margin-top: 10px; color: #888;">Kevin will begin the quiz shortly.</p>
+            </div>
+        </div>
+
+        <!-- Quiz Screen -->
+        <div class="quiz-screen">
+            <div class="question-header">
+                <div class="question-number">
+                    Question <span id="questionNum">1</span> of <span id="totalQuestions">10</span>
+                </div>
+            </div>
+
+            <div class="question-text" id="questionText"></div>
+
+            <div class="options" id="options">
+                <!-- Options will be inserted here -->
+            </div>
+
+            <div id="statusMessage"></div>
+        </div>
+
+        <!-- Ended Screen -->
+        <div class="ended-screen">
+            <h2>Quiz Completed! 🎉</h2>
+            <p>Thank you for participating!</p>
+            <p style="margin-top: 20px;">Kevin will share the results shortly.</p>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let participantId = null;
+        let currentAnswer = null;
+        
+        function joinQuiz() {
+            const name = document.getElementById('name').value.trim();
+            if (!name) {
+                alert('Please enter your name');
+                return;
+            }
+            
+            socket.emit('register_participant', { name: name });
+        }
+        
+        function selectOption(letter) {
+            // Remove previous selection
+            document.querySelectorAll('.option').forEach(opt => {
+                opt.classList.remove('selected');
+            });
+            
+            // Mark new selection
+            document.querySelector(`[data-letter="${letter}"]`).classList.add('selected');
+            currentAnswer = letter;
+            
+            // Submit answer
+            const questionIndex = parseInt(document.getElementById('questionNum').textContent) - 1;
+            socket.emit('submit_answer', {
+                participant_id: participantId,
+                answer: letter,
+                question_index: questionIndex
+            });
+        }
+        
+        function showScreen(screenClass) {
+            document.querySelectorAll('.welcome-screen, .waiting-screen, .quiz-screen, .ended-screen').forEach(el => {
+                el.classList.remove('active');
+            });
+            document.querySelector(`.${screenClass}`).classList.add('active');
+        }
+        
+        // Socket event handlers
+        socket.on('registered', (data) => {
+            participantId = data.participant_id;
+            document.getElementById('welcomeName').textContent = data.name;
+            
+            if (data.quiz_started) {
+                // Quiz already started, just wait
+                showScreen('waiting-screen');
+            } else {
+                showScreen('waiting-screen');
+            }
+        });
+        
+        socket.on('quiz_started', () => {
+            showScreen('quiz-screen');
+        });
+        
+        socket.on('new_question', (data) => {
+            currentAnswer = null;
+            
+            // Update question info
+            document.getElementById('questionNum').textContent = data.question_number;
+            document.getElementById('totalQuestions').textContent = data.total_questions;
+            document.getElementById('questionText').textContent = data.question;
+            
+            // Clear status message
+            document.getElementById('statusMessage').innerHTML = '';
+            
+            // Build options
+            const optionsHtml = `
+                <div class="option" data-letter="A" onclick="selectOption('A')">
+                    <div class="option-letter">A</div>
+                    <div class="option-text">${data.option_a}</div>
+                </div>
+                <div class="option" data-letter="B" onclick="selectOption('B')">
+                    <div class="option-letter">B</div>
+                    <div class="option-text">${data.option_b}</div>
+                </div>
+                <div class="option" data-letter="C" onclick="selectOption('C')">
+                    <div class="option-letter">C</div>
+                    <div class="option-text">${data.option_c}</div>
+                </div>
+                <div class="option" data-letter="D" onclick="selectOption('D')">
+                    <div class="option-letter">D</div>
+                    <div class="option-text">${data.option_d}</div>
+                </div>
+            `;
+            document.getElementById('options').innerHTML = optionsHtml;
+            
+            showScreen('quiz-screen');
+        });
+        
+        socket.on('answer_recorded', () => {
+            const statusMsg = document.getElementById('statusMessage');
+            statusMsg.className = 'status-message success';
+            statusMsg.textContent = '✓ Answer recorded!';
+        });
+        
+        socket.on('quiz_ended', () => {
+            showScreen('ended-screen');
+        });
+
+        socket.on('quiz_reset', () => {
+            currentAnswer = null;
+            document.getElementById('statusMessage').innerHTML = '';
+            if (participantId) {
+                showScreen('waiting-screen');
+            } else {
+                showScreen('welcome-screen');
+            }
+        });
+        
+        socket.on('error', (data) => {
+            alert(data.message);
+        });
+        
+        // Handle enter key on name input
+        document.getElementById('name').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                joinQuiz();
+            }
+        });
+    </script>
+</body>
+</html>
